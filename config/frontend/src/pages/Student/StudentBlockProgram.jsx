@@ -8,8 +8,8 @@ import { ROBOT_IMPLEMENTATIONS } from "../../robots/robotImplementations";
 import { loadBlocksFromApi } from "../../blockGen";
 import Console from "./StudentProgramConsole";
 import { generateCodePreview } from "./blockbotCodePreview";
+import { WORKSPACE_STORAGE_KEY } from "../../utils/workspaceStorage";
 import "./StudentBlockProgram.css";
-const WORKSPACE_STORAGE_KEY = "blockbot.student.workspace.v1";
 
 export default function Editor() {
   const location = useLocation();
@@ -120,14 +120,14 @@ export default function Editor() {
     if (!hasRestoredRef.current) {
       hasRestoredRef.current = true;
       try {
-        const raw = localStorage.getItem(workspaceStorageKey);
+        const raw = sessionStorage.getItem(workspaceStorageKey);
         if (raw) {
           const savedState = JSON.parse(raw);
           Blockly.serialization.workspaces.load(savedState, workspace);
         }
       } catch (error) {
         console.warn("Failed to restore saved Blockly workspace:", error);
-        localStorage.removeItem(workspaceStorageKey);
+        sessionStorage.removeItem(workspaceStorageKey);
       }
     }
 
@@ -135,7 +135,7 @@ export default function Editor() {
       if (event.isUiEvent || workspace.isDragging()) return;
       try {
         const state = Blockly.serialization.workspaces.save(workspace);
-        localStorage.setItem(workspaceStorageKey, JSON.stringify(state));
+        sessionStorage.setItem(workspaceStorageKey, JSON.stringify(state));
       } catch (error) {
         console.warn("Failed to persist Blockly workspace:", error);
       }
