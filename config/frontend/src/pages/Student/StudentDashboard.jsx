@@ -45,13 +45,13 @@ function StudentDashboard({user}) {
     return (
         <div className="student-dashboard p-3">
             {/* Student Avatar Section */}
-            <section className="avatar-section h-25 p-8 bg-gray-200 rounded-lg flex items-center gap-5">
+            <section className="avatar-section h-25 p-8 bg-gray-200 text-gray-900 rounded-lg flex items-center gap-5">
                 <img src={`${import.meta.env.BASE_URL}images/profile-silhouette.svg`} 
                     alt="Student Avatar" 
                     className="avatar bg-gray-400 w-20 h-20 rounded-full" 
                 />
                 <div className="welcome-banner">
-                    <h1 className="m-1 text-3xl font-bold text-left">
+                    <h1 className="m-1 text-3xl font-bold text-left" style={{ color: "inherit" }}>
                         Welcome back, {user.first_name}!
                     </h1>
                     <p>
@@ -71,7 +71,7 @@ function StudentDashboard({user}) {
                 <DashboardCard src={`${import.meta.env.BASE_URL}images/RobotDancing.gif`} title="Continue Learning" content="Continue where you left off." progress={60} button={true} />
 
                 {/* Recent Projects Card */}
-                <div className="dashboard-card h-full p-4 bg-gray-100 rounded-lg shadow-md flex flex-col">
+                <div className="dashboard-card h-full p-4 bg-gray-100 text-gray-900 rounded-lg shadow-md flex flex-col">
                     <DashboardCard
                         title="Recent Projects"
                         viewAll={true}
@@ -109,7 +109,7 @@ function StudentDashboard({user}) {
                 </div>
 
                 {/* Available Challenges*/}
-                <div className="dashboard-card h-full gap-4 p-4 bg-gray-100 rounded-lg shadow-md flex flex-col">
+                <div className="dashboard-card h-full gap-4 p-4 bg-gray-100 text-gray-900 rounded-lg shadow-md flex flex-col">
                     <DashboardCard
                     title="Available Challenges"
                     viewAll={true}
