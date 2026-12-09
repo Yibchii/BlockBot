@@ -2,12 +2,37 @@ import DashboardCard from '../../components/DashboardCard';
 import DashboardListItem from '../../components/DashboardListItem';
 import { Link, useNavigate } from "react-router-dom";
 import { FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ProjectCreationModal from '../../components/ProjectCreationModal';
 
 function StudentDashboard({user}) {
     const navigate = useNavigate();
-    const [projects] = useState([]);
+    const [projects, setProjects] = useState(null);
+    const [projectsError, setProjectsError] = useState("");
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function loadProjects() {
+            try {
+                const response = await fetch("/api/files/files_of_user/", {
+                    signal: controller.signal,
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !Array.isArray(result.save_files)) {
+                    throw new Error(result.message || "Could not load saved projects.");
+                }
+                if (!controller.signal.aborted) setProjects(result.save_files);
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    setProjectsError(error.message || "Could not load saved projects.");
+                }
+            }
+        }
+
+        loadProjects();
+        return () => controller.abort();
+    }, []);
 
     async function handleCreateProject({ name, robot_id }) {
         if (name.includes("/") || name === "." || name === "..") {
@@ -78,7 +103,11 @@ function StudentDashboard({user}) {
                         viewAllLink="/projects"
                     />
                     
-                    {projects.length === 0 ? (
+                    {projectsError ? (
+                        <p role="alert">{projectsError}</p>
+                    ) : projects === null ? (
+                        <p role="status">Loading saved projects…</p>
+                    ) : projects.length === 0 ? (
                         // No projects yet
                         <div className="flex flex-col items-center justify-center gap-3 flex-1 text-center">
                             <FolderOpen className="w-10 h-10 text-gray-400" />
@@ -99,9 +128,8 @@ function StudentDashboard({user}) {
                         <div className="bg-gray-200 space-y-3">
                             {projects.slice(0, 3).map((project) => (
                                 <DashboardListItem
-                                    key={project.id}
+                                    key={project.name}
                                     title={project.name}
-                                    description={project.updated_at}
                                 />
                             ))}
                         </div>
