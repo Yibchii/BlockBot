@@ -2,9 +2,9 @@ import { Link } from "react-router-dom";
 
 function DashboardCard({src, title, content, progress, button, viewAll, viewAllLink}) {
     return (
-        <div className="dashboard-card p-2 bg-gray-100 rounded-lg ">
+        <div className="dashboard-card p-2 bg-gray-100 text-gray-900 rounded-lg ">
             <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xl font-bold">{title}</h2>
+                <h2 className="text-xl font-bold" style={{ color: "inherit" }}>{title}</h2>
 
                 {viewAll && (
                     <Link
