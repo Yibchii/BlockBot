@@ -111,6 +111,7 @@ export default function Classroom() {
     setClassrooms(results);
     setClassroomInfo(null);
     setSelectedClassroom(results[0] || null);
+    return results;
   }
 
   async function createClassroom(event) {
@@ -133,8 +134,12 @@ export default function Classroom() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Unable to create classroom.");
       setCreateName("");
-      await reloadClassrooms();
-      setNotice(`Classroom "${name}" created.`);
+      const refreshedClassrooms = await reloadClassrooms();
+      const createdClassroom = refreshedClassrooms.find(
+        (classroom) => classroom.id === data.classroom_id
+      );
+      if (createdClassroom) setSelectedClassroom(createdClassroom);
+      setNotice(`Classroom "${name}" created. Share ID ${data.classroom_id} with students.`);
     } catch (error) {
       setNotice(error.message);
     } finally {
@@ -163,6 +168,45 @@ export default function Classroom() {
       setJoinCode("");
       await reloadClassrooms();
       setNotice("You joined the classroom.");
+    } catch (error) {
+      setNotice(error.message);
+    } finally {
+      setClassroomActionLoading(false);
+    }
+  }
+
+  async function deleteClassroom() {
+    if (!selectedClassroom) return;
+    const classroomName = selectedClassroom.name;
+    if (
+      !window.confirm(
+        `Delete "${classroomName}"? Students will lose access to this classroom. This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    setClassroomActionLoading(true);
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/classroom/${selectedClassroom.id}/delete/`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRFToken": getCookie("csrftoken") },
+        }
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Unable to delete classroom.");
+
+      const remainingClassrooms = classrooms.filter(
+        (classroom) => classroom.id !== selectedClassroom.id
+      );
+      setClassrooms(remainingClassrooms);
+      setClassroomInfo(null);
+      setSelectedClassroom(remainingClassrooms[0] || null);
+      setNotice(`Classroom "${classroomName}" deleted.`);
     } catch (error) {
       setNotice(error.message);
     } finally {
@@ -367,6 +411,11 @@ export default function Classroom() {
                       members.length
                     } Students`}
               </p>
+              {instructor && selectedClassroom && (
+                <p className="classroom-id-badge">
+                  Classroom ID: <strong>{selectedClassroom.id}</strong>
+                </p>
+              )}
             </div>
           </div>
 
@@ -528,13 +577,37 @@ export default function Classroom() {
           </section>
         ) : activeTab === "Students" || activeTab === "Gradebook" ? (
           <Students members={members} showGrades={activeTab === "Gradebook"} />
+        ) : activeTab === "Settings" ? (
+          <section className="classroom-card classroom-settings-card">
+            <h3>Classroom settings</h3>
+            <div className="classroom-id-setting">
+              <strong>Classroom ID</strong>
+              <code>{selectedClassroom.id}</code>
+            </div>
+            <p className="classroom-muted">
+              Share this ID with students so they can join your classroom.
+            </p>
+            <div className="classroom-danger-zone">
+              <h4>Delete classroom</h4>
+              <p>
+                Deleting this classroom removes it for you and its students.
+                This action cannot be undone.
+              </p>
+              <button
+                type="button"
+                className="classroom-danger"
+                onClick={deleteClassroom}
+                disabled={classroomActionLoading}
+              >
+                {classroomActionLoading ? "Deleting…" : "Delete classroom"}
+              </button>
+            </div>
+          </section>
         ) : (
           <section className="classroom-card classroom-list-card">
             <h3>{activeTab}</h3>
             <p className="classroom-muted">
-              {activeTab === "Settings"
-                ? "Class settings will be available here."
-                : "Class updates and announcements will appear here."}
+              Class updates and announcements will appear here.
             </p>
             <div className="classroom-activity">
               <span className="activity-icon activity-icon--purple">

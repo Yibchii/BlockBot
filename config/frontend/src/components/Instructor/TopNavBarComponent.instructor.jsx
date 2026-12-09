@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { clearWorkspaceDrafts } from "../../utils/workspaceStorage";
 import "../TopNavBarComponent.css";
 
 function getCookie(name) {
@@ -82,6 +83,7 @@ export default function TopNavBarComponent() {
         throw new Error("Unable to log out. Please try again.");
       }
 
+      clearWorkspaceDrafts();
       setUser(null);
       window.location.assign("/");
     } catch (err) {

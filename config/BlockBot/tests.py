@@ -130,6 +130,42 @@ class ClassroomApiTestCase(TestCase):
 		self.assertEqual(classroom.owner, profile)
 		self.assertIn(profile, classroom.members.all())
 
+	def test_delete_classroom_rejects_anonymous_users(self):
+		teacher = User.objects.create_user(username="teacher", password="password")
+		profile = UserProfile.objects.create(user=teacher, display_name="Ms. Smith")
+		classroom = Classroom.objects.create(name="Period 1", owner=profile)
+
+		response = self.client.post(f'/api/classroom/{classroom.id}/delete/')
+
+		self.assertEqual(response.status_code, 401)
+		self.assertTrue(Classroom.objects.filter(id=classroom.id).exists())
+
+	def test_owner_can_delete_classroom(self):
+		teacher = User.objects.create_user(username="teacher", password="password")
+		profile = UserProfile.objects.create(user=teacher, display_name="Ms. Smith")
+		classroom = Classroom.objects.create(name="Period 1", owner=profile)
+		classroom.members.add(profile)
+		self.client.force_login(teacher)
+
+		response = self.client.post(f'/api/classroom/{classroom.id}/delete/')
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.json()["classroom_id"], classroom.id)
+		self.assertFalse(Classroom.objects.filter(id=classroom.id).exists())
+
+	def test_non_owner_cannot_delete_classroom(self):
+		teacher = User.objects.create_user(username="teacher", password="password")
+		teacher_profile = UserProfile.objects.create(user=teacher, display_name="Ms. Smith")
+		classroom = Classroom.objects.create(name="Period 1", owner=teacher_profile)
+		other_teacher = User.objects.create_user(username="other", password="password")
+		UserProfile.objects.create(user=other_teacher, display_name="Mr. Lee")
+		self.client.force_login(other_teacher)
+
+		response = self.client.post(f'/api/classroom/{classroom.id}/delete/')
+
+		self.assertEqual(response.status_code, 403)
+		self.assertTrue(Classroom.objects.filter(id=classroom.id).exists())
+
 	def test_classroom_info_rejects_users_not_in_classroom(self):
 		teacher = User.objects.create_user(username="teacher", password="password")
 		teacher_profile = UserProfile.objects.create(user=teacher, display_name="Ms. Smith")

@@ -77,6 +77,60 @@
   color: var(--classroom-muted);
 }
 
+.classroom-title-group .classroom-id-badge {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  color: var(--classroom-blue);
+  background: #eaf2ff;
+  font-size: 12px;
+}
+
+.classroom-id-setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--classroom-border);
+  border-radius: 8px;
+  background: #f7faff;
+}
+
+.classroom-id-setting code {
+  color: var(--classroom-blue);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.classroom-danger-zone {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid #f1d8d8;
+}
+
+.classroom-danger-zone h4 {
+  margin: 0 0 6px;
+  color: #a52c36;
+}
+
+.classroom-danger-zone p {
+  color: var(--classroom-muted);
+}
+
+.classroom-danger {
+  padding: 9px 13px;
+  border: 1px solid #c83d47;
+  border-radius: 7px;
+  color: #fff;
+  background: #c83d47;
+  font: inherit;
+  cursor: pointer;
+}
+
+.classroom-danger:hover:not(:disabled) { background: #ab2d37; }
+.classroom-danger:disabled { opacity: .65; cursor: wait; }
+
 .classroom-icon {
   display: grid;
   width: 54px;

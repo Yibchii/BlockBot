@@ -1,6 +1,7 @@
 import {useState} from "react";
 import "./LoginPage.css";
 import logo from "../../../public/images/logo.png";
+import { clearWorkspaceDrafts } from "../../utils/workspaceStorage";
 
 
 const initialForm = {
@@ -181,11 +182,13 @@ export default function LoginPage() {
           );
         }
 
+        clearWorkspaceDrafts();
         window.dispatchEvent(new Event("blockbot:login"));
         window.location.assign("/home");
         return;
       }
 
+      clearWorkspaceDrafts();
       window.dispatchEvent(new Event("blockbot:login"));
       setMessage(data.message || "Login successful.");
       window.location.assign("/home");

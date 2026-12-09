@@ -258,6 +258,26 @@ def create_classroom(request, name=None):
 
     return JsonResponse({"message": "Invalid request method"}, status=400)
 
+@require_POST
+def delete_classroom(request, classroom_id):
+    if not request.user.is_authenticated:
+        return JsonResponse({"message": "No user is logged in"}, status=401)
+
+    user_profile = getattr(request.user, "profile", None)
+    if not user_profile:
+        return JsonResponse({"message": "User profile not found"}, status=404)
+
+    try:
+        classroom = Classroom.objects.get(id=classroom_id)
+    except Classroom.DoesNotExist:
+        return JsonResponse({"message": "Classroom not found"}, status=404)
+
+    if classroom.owner != user_profile:
+        return JsonResponse({"message": "Only the owner can delete this classroom"}, status=403)
+
+    classroom.delete()
+    return JsonResponse({"message": "Classroom deleted", "classroom_id": classroom_id})
+
 def join_classroom(request, classroom_id):
     if not request.user.is_authenticated:
         return JsonResponse({"message": "No user is logged in"}, status=401)

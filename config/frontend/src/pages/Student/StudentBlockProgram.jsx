@@ -8,22 +8,45 @@ import { ROBOT_IMPLEMENTATIONS } from "../../robots/robotImplementations";
 import { loadBlocksFromApi } from "../../blockGen";
 import Console from "./StudentProgramConsole";
 import { generateCodePreview } from "./blockbotCodePreview";
+import {
+  getSavedProjectWorkspaceKey,
+  readActiveEditorContext,
+  saveActiveEditorContext,
+  WORKSPACE_STORAGE_KEY,
+} from "../../utils/workspaceStorage";
 import "./StudentBlockProgram.css";
-const WORKSPACE_STORAGE_KEY = "blockbot.student.workspace.v1";
 
 export default function Editor() {
   const location = useLocation();
-  const initialProject = useRef(location.state?.newProject ?? null).current;
-  const workspaceStorageKey = initialProject
-    ? `${WORKSPACE_STORAGE_KEY}:${location.key}`
+  const initialProject = location.state?.newProject ?? null;
+  const [editorContext, setEditorContext] = useState(() => {
+    if (initialProject) {
+      return {
+        projectName: initialProject.name,
+        savedProjectName: initialProject.name,
+        robotId: initialProject.robot_id,
+      };
+    }
+
+    return readActiveEditorContext() || {
+      projectName: "Maze Runner",
+      savedProjectName: null,
+      robotId: null,
+    };
+  });
+  const initialRobotIdRef = useRef(editorContext.robotId);
+  const projectName = editorContext.projectName;
+  const workspaceStorageKey = editorContext.savedProjectName
+    ? getSavedProjectWorkspaceKey(editorContext.savedProjectName)
     : WORKSPACE_STORAGE_KEY;
+  const workspaceStorageKeyRef = useRef(workspaceStorageKey);
+  const workspacePersistencePausedRef = useRef(false);
   const [robot, setRobot] = useState(null);
   const [environmentId, setEnvironmentId] = useState("hard");
   const [environments, setEnvironments] = useState([]);
   const [environmentError, setEnvironmentError] = useState("");
   const [robotBlockTypes, setRobotBlockTypes] = useState([]);
   const [availableRobots, setAvailableRobots] = useState([]);
-  const [projectName, setProjectName] = useState(initialProject?.name ?? "Maze Runner");
   const [fileMode, setFileMode] = useState(null);
   const [showHelp, setShowHelp] = useState(false);
   const [workspace, setWorkspace] = useState(null);
@@ -63,15 +86,19 @@ export default function Editor() {
           (item) => ROBOT_IMPLEMENTATIONS[item.name]?.Component
         );
         setAvailableRobots(supportedRobots);
-        const selectedRobot = initialProject
+        const selectedRobot = initialRobotIdRef.current != null
           ? supportedRobots.find(
-              (item) => String(item.id) === String(initialProject.robot_id)
+              (item) => String(item.id) === String(initialRobotIdRef.current)
             )
           : supportedRobots[0];
         if (!selectedRobot || !ROBOT_IMPLEMENTATIONS[selectedRobot.name]) {
           throw new Error("No supported robot is available.");
         }
         setRobot(selectedRobot);
+        setEditorContext((current) => ({
+          ...current,
+          robotId: selectedRobot.id,
+        }));
       })
       .catch((error) => {
         setBlocksInitialized(true);
@@ -82,6 +109,10 @@ export default function Editor() {
       });
       });
   }, []);
+
+  useEffect(() => {
+    saveActiveEditorContext(editorContext);
+  }, [editorContext]);
 
   // Register the selected robot's blocks and expose them in the toolbox.
   useEffect(() => {
@@ -123,22 +154,26 @@ export default function Editor() {
     if (!hasRestoredRef.current) {
       hasRestoredRef.current = true;
       try {
-        const raw = localStorage.getItem(workspaceStorageKey);
+        const raw = sessionStorage.getItem(workspaceStorageKey);
         if (raw) {
           const savedState = JSON.parse(raw);
           Blockly.serialization.workspaces.load(savedState, workspace);
         }
       } catch (error) {
         console.warn("Failed to restore saved Blockly workspace:", error);
-        localStorage.removeItem(workspaceStorageKey);
+        sessionStorage.removeItem(workspaceStorageKey);
       }
     }
 
     const handleWorkspaceChange = (event) => {
       if (event.isUiEvent || workspace.isDragging()) return;
+      if (workspacePersistencePausedRef.current) return;
       try {
         const state = Blockly.serialization.workspaces.save(workspace);
-        localStorage.setItem(workspaceStorageKey, JSON.stringify(state));
+        sessionStorage.setItem(
+          workspaceStorageKeyRef.current,
+          JSON.stringify(state)
+        );
       } catch (error) {
         console.warn("Failed to persist Blockly workspace:", error);
       }
@@ -316,7 +351,22 @@ export default function Editor() {
       throw new Error(result.message || "Could not save the project.");
     }
 
-    setProjectName(name);
+    const nextContext = {
+      ...editorContext,
+      projectName: name,
+      savedProjectName: name,
+      robotId: robot.id,
+    };
+    workspaceStorageKeyRef.current = getSavedProjectWorkspaceKey(name);
+    try {
+      sessionStorage.setItem(
+        workspaceStorageKeyRef.current,
+        JSON.stringify(Blockly.serialization.workspaces.save(workspace))
+      );
+    } catch (error) {
+      console.warn("Failed to persist the saved project workspace:", error);
+    }
+    setEditorContext(nextContext);
     setFileMode(null);
     setStatus({ state: "success", title: "Project saved", msg: name });
   }
@@ -347,12 +397,34 @@ export default function Editor() {
     await loadBlocksFromApi(ROBOT_IMPLEMENTATIONS[savedRobot.name].blocksUrl);
 
     const previousWorkspace = Blockly.serialization.workspaces.save(workspace);
+    workspacePersistencePausedRef.current = true;
     try {
       Blockly.serialization.workspaces.load(savedWorkspace, workspace);
     } catch (error) {
-      Blockly.serialization.workspaces.load(previousWorkspace, workspace);
+      try {
+        Blockly.serialization.workspaces.load(previousWorkspace, workspace);
+      } finally {
+        workspacePersistencePausedRef.current = false;
+      }
       throw error;
     }
+    workspacePersistencePausedRef.current = false;
+
+    const nextContext = {
+      projectName: project.name,
+      savedProjectName: project.name,
+      robotId: savedRobot.id,
+    };
+    workspaceStorageKeyRef.current = getSavedProjectWorkspaceKey(project.name);
+    try {
+      sessionStorage.setItem(
+        workspaceStorageKeyRef.current,
+        JSON.stringify(Blockly.serialization.workspaces.save(workspace))
+      );
+    } catch (error) {
+      console.warn("Failed to persist the loaded project workspace:", error);
+    }
+    setEditorContext(nextContext);
 
     if (savedRobot.id !== robot?.id) {
       runtimeRef.current = null;
@@ -360,7 +432,6 @@ export default function Editor() {
       setRobot(savedRobot);
     }
 
-    setProjectName(project.name);
     setFileMode(null);
     setStatus({ state: "success", title: "Project loaded", msg: project.name });
   }
@@ -393,7 +464,16 @@ export default function Editor() {
       <header className="studio-toolbar">
         <label className="project-name">
           <img src="/static/frontend/images/folder.svg" alt="" />
-          <input aria-label="Project name" value={projectName} onChange={(e) => setProjectName(e.target.value)} />
+          <input
+            aria-label="Project name"
+            value={projectName}
+            onChange={(event) =>
+              setEditorContext((current) => ({
+                ...current,
+                projectName: event.target.value,
+              }))
+            }
+          />
         </label>
 
         <button className="code-preview-trigger" type="button" onClick={() => setCodeOpen(true)}>
@@ -507,6 +587,10 @@ export default function Editor() {
                       setRobotReady(false);
                       setPaused(false);
                       setRobot(selected);
+                      setEditorContext((current) => ({
+                        ...current,
+                        robotId: selected.id,
+                      }));
                       setStatus({
                         state: "idle",
                         title: "Robot selected",
